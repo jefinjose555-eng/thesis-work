@@ -1,0 +1,38 @@
+[
+    {
+        "task_count": 25,
+        "final_risk_report": "WARNING: Maximum optimization iterations reached. P85 duration remains at 151.76 hours.",
+        "total_optimization_steps": 2,
+        "logs": [
+            "Iteration 1: P85 duration (155.35 hrs) breached target threshold (100.0 hrs). Triggering task crashing.",
+            "Action: Crashed task ID 19 ('API Gateway (Node 19)').",
+            "Iteration 2: P85 duration (156.95 hrs) breached target threshold (100.0 hrs). Triggering task crashing.",
+            "Action: Crashed task ID 1 ('System Architecture (Node 1)').",
+            "WARNING: Maximum optimization iterations reached. P85 duration remains at 151.76 hours."
+        ]
+    },
+    {
+        "task_count": 50,
+        "final_risk_report": "WARNING: Maximum optimization iterations reached. P85 duration remains at 256.89 hours.",
+        "total_optimization_steps": 2,
+        "logs": [
+            "Iteration 1: P85 duration (270.29 hrs) breached target threshold (100.0 hrs). Triggering task crashing.",
+            "Action: Crashed task ID 5 ('Data Pipeline (Node 5)').",
+            "Iteration 2: P85 duration (258.51 hrs) breached target threshold (100.0 hrs). Triggering task crashing.",
+            "Action: Crashed task ID 38 ('Model Training (Node 38)').",
+            "WARNING: Maximum optimization iterations reached. P85 duration remains at 256.89 hours."
+        ]
+    },
+    {
+        "task_count": 100,
+        "final_risk_report": "WARNING: Maximum optimization iterations reached. P85 duration remains at 277.15 hours.",
+        "total_optimization_steps": 2,
+        "logs": [
+            "Iteration 1: P85 duration (281.09 hrs) breached target threshold (100.0 hrs). Triggering task crashing.",
+            "Action: Crashed task ID 5 ('Data Pipeline (Node 5)').",
+            "Iteration 2: P85 duration (275.47 hrs) breached target threshold (100.0 hrs). Triggering task crashing.",
+            "Action: Crashed task ID 51 ('API Gateway (Node 51)').",
+            "WARNING: Maximum optimization iterations reached. P85 duration remains at 277.15 hours."
+        ]
+    }
+]

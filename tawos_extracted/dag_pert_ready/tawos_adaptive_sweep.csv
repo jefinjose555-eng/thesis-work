@@ -1,0 +1,9 @@
+mode,max_iters,sim_runs,crashed,final_p85_h
+Longest-ML,2,2000,2,2617.78
+Longest-ML,10,2000,10,2570.43
+Longest-ML,25,2000,25,2572.97
+Longest-ML,40,2000,40,2568.42
+Risk-Guided,2,2000,2,2573.89
+Risk-Guided,10,2000,10,2569.55
+Risk-Guided,25,2000,25,2529.94
+Risk-Guided,40,2000,40,2481.86
