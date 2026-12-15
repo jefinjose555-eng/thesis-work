@@ -1,7 +1,6 @@
 """Repeated-seed and timing experiments on the unchanged adaptive pipeline.
-Place this file next to adaptive_pipeline.py and synthetic_generator.py (repository root).
+Optional env: RISK_FILE + RISK_COL (use a learned risk table), POLICIES (ml,risk,cp).
 usage: python seeded_experiments.py tawos|synthetic VARIANT(thesis|corrected) FIRST_SEED LAST_SEED OUT.json
-Optional: set environment variable TAWOS_DIR (default: tawos_extracted) to the folder that holds dag_pert_ready/.
 """
 import csv, json, os, random, sys, time, io, contextlib
 from collections import defaultdict
@@ -9,7 +8,7 @@ from pathlib import Path
 import adaptive_pipeline as ap
 
 mode_, variant, s0, s1, out = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
-D = Path(os.environ.get('TAWOS_DIR', 'tawos_extracted')) / 'dag_pert_ready'
+D = Path(os.environ.get('TAWOS_DIR', 'tawos_extracted')) / 'dag_pert_ready'   # TAWOS_DIR = the tawos_extracted folder
 _orig_tri = random.triangular
 
 def tri_thesis(low, high, mode=None):          # the wrapper used in run_tawos_sweep.py
@@ -37,7 +36,16 @@ def run(tasks, runs, max_iters=None, policy='ml', risk=None, target=100.0):
         if p85 > target and it < cap:
             cand = [n for n in data['topo_order'] if not G.nodes[n]['crashed']]
             if cand:
-                if policy == 'risk': ch = max(cand, key=lambda n: (risk.get(n, 0.0), G.nodes[n]['ml']))
+                if policy == 'cp':
+                    topo = data['topo_order']; dist = {}; prev = {}
+                    for n in topo:
+                        pr = list(G.predecessors(n)); b = max(pr, key=lambda q: dist[q]) if pr else None
+                        dist[n] = G.nodes[n]['ml'] + (dist[b] if b else 0); prev[n] = b
+                    end = max(topo, key=lambda n: dist[n]); path = []
+                    while end is not None: path.append(end); end = prev[end]
+                    pc = [n for n in path if not G.nodes[n]['crashed']] or cand
+                    ch = max(pc, key=lambda n: G.nodes[n]['ml'])
+                elif policy == 'risk': ch = max(cand, key=lambda n: (risk.get(n, 0.0), G.nodes[n]['ml']))
                 else: ch = max(cand, key=lambda n: G.nodes[n]['ml'])
                 G.nodes[ch]['crashed'] = True; log.append(f'{it+1}:{ch}:{p85}')
             return {'iteration_count': it+1, 'dag_metrics': {'graph': G, 'topo_order': data['topo_order']}, 'optimization_log': log, 'risk_report': 'RE-OPTIMIZING'}
@@ -64,15 +72,19 @@ if mode_ == 'tawos':
         o, m, p = float(r['optimistic_h']), float(r['most_likely_h']), float(r['pessimistic_h']); o = max(0.1, min(o, m)); p = max(m, p)
         risk[r['task_id']] = float(r['risk_score'])
         tasks.append({'id': r['task_id'], 'name': r['task_id'], 'opt': o, 'ml': m, 'pess': p, 'deps': deps.get(r['task_id'], []), 'crashed': False})
+    if os.environ.get('RISK_FILE'):
+        risk = {r['task_id']: float(r[os.environ['RISK_COL']]) for r in csv.DictReader(open(os.environ['RISK_FILE']))}
     for seed in range(s0, s1+1):
-        for policy in ('ml', 'risk'):
+        for policy in (os.environ.get('POLICIES', 'ml,risk')).split(','):
             for iters in (0, 2, 10, 25, 40):
-                if iters == 0 and policy == 'risk': continue
+                if iters == 0 and policy != 'ml': continue
+                if os.environ.get('RISK_FILE') and (policy == 'ml' or iters == 0): continue
                 random.seed(seed)
                 r = run(tasks, 2000, iters, policy, risk); r.update(seed=seed, policy=('baseline' if iters == 0 else policy), iters=iters)
                 results.append(r); print(variant, seed, policy, iters, r['p85'], round(r['wall_s'], 1), flush=True)
         json.dump(results, open(out, 'w'))
 else:
+    sys.path.insert(0, '.')
     import synthetic_generator as sg
     for seed in range(s0, s1+1):
         for n in (25, 50, 100):
