@@ -1,4 +1,4 @@
-# Closed-loop multi-agent architecture for predictive risk detection and dynamic task dependency optimization
+# A Multi-Agent AI Architecture for Predictive Risk Detection and Task Dependency Optimization in Software Engineering
 
 Code, benchmark inputs and result files of the master's thesis of Jefin Jose (Transport and Telecommunication Institute, Riga; adviser Assoc. Prof. N. Spiridovska).
 
