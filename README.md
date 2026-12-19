@@ -23,21 +23,21 @@ All results are simulated. The durations of the TAWOS graph are derived, not obs
 
 ## Setup
 
-Python 3.10 or newer.
+Tested with Python 3.15.2 on Windows, in a fresh clone with a virtual environment (2026-12-19). Package versions are pinned in `requirements.txt`; `scikit-learn` and `xgboost` are needed only for `learned_risk.py` and `risk_models.py`.
 
 ```
-py -m pip install -r requirements.txt
-py -m pip install -r requirements_supplementary.txt
+git clone https://github.com/jefinjose555-eng/thesis-work
+cd thesis-work
+py -m venv .venv
+.venv\Scripts\activate.bat
+pip install -r requirements.txt
 ```
 
-The original scripts read the data from `C:\thesis code\tawos_extracted\...`. Clone the repository to `C:\thesis code`, or edit the `data_dir` line at the top of each script. The supplementary scripts (`seeded_experiments.py`, `risk_models.py`, `learned_risk.py`) read the folder in the environment variable `TAWOS_DIR`:
+(PowerShell: `.venv\Scripts\activate`; Linux/macOS: `source .venv/bin/activate` and use `python` instead of `py`.)
 
-```
-cd /d "C:\thesis code"
-set TAWOS_DIR=C:\thesis code\tawos_extracted
-```
+Run every command from the repository root. The scripts read the data from the folder `tawos_extracted` next to them. The older scripts have the path `C:\thesis code\tawos_extracted` at the top (`data_dir`); edit that line if you clone elsewhere. The supplementary scripts (`seeded_experiments.py`, `risk_models.py`, `learned_risk.py`) use the environment variable `TAWOS_DIR` and default to `tawos_extracted`, so they need no change:
 
-(PowerShell: `$env:TAWOS_DIR="C:\thesis code\tawos_extracted"`; Linux/macOS: `export TAWOS_DIR=$PWD/tawos_extracted`, and use `python` instead of `py`.)
+Optional: `set TAWOS_DIR=<path to tawos_extracted>` (PowerShell: `$env:TAWOS_DIR="..."`; Linux/macOS: `export TAWOS_DIR=...`) if the data folder is somewhere else.
 
 ## Data
 
