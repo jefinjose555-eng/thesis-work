@@ -23,4 +23,6 @@ for s in range(1,31):
     init.append(p[0] if p else f); fin.append(f); it.append(r['iteration_count'])
 out['n30']={'init_mean':st.mean(init),'init_sd':st.stdev(init),'fin_mean':st.mean(fin),'fin_sd':st.stdev(fin),'iters':it,'init':init,'fin':fin}
 print({k:v for k,v in out['n30'].items() if k not in('init','fin')})
+import os
+os.makedirs('out',exist_ok=True)
 json.dump(out,open('out/proto.json','w'))
