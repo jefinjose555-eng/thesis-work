@@ -50,10 +50,11 @@ def adaptive_simulation_agent(state: AdaptiveState):
             node_data = G.nodes[node]
             # If task was crashed by optimizer, reduce duration variance
             multiplier = 0.8 if node_data["crashed"] else 1.0
+            # random.triangular(low, high, mode): bounds are O and P, the mode is M
             sampled_hours = random.triangular(
-                node_data["opt"] * multiplier, 
-                node_data["ml"] * multiplier, 
-                node_data["pess"] * multiplier
+                node_data["opt"] * multiplier,
+                node_data["pess"] * multiplier,
+                node_data["ml"] * multiplier
             )
             
             preds = list(G.predecessors(node))

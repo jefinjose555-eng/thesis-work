@@ -76,6 +76,14 @@ def choose_order(policy, k, model, rng):
     if policy == 'random': return list(rng.permutation(n)[:k])
     if policy == 'events': return sorted(range(n), key=lambda t: (-events[t], pos[t]))[:k]
     if policy == 'risk': return sorted(range(n), key=lambda t: (-risk[t], pos[t]))[:k]
+    if policy in ('cr_risk', 'cr_expo'):                 # combined: risk score restricted to the current critical path
+        mu = MODELS[model].copy(); done = []
+        for _ in range(k):
+            path = [t for t in longest_path_task(mu) if t not in done] or [t for t in range(n) if t not in done]
+            key = (lambda t: risk[t]) if policy == 'cr_risk' else (lambda t: risk[t] * mu[t])
+            t = max(path, key=lambda t: (key(t), -pos[t]))
+            done.append(t); mu[t] *= 0.8
+        return done
     mu = MODELS[model].copy(); done = []
     for _ in range(k):                                   # critical-path policy
         path = [t for t in longest_path_task(mu) if t not in done]
@@ -89,18 +97,20 @@ def mult_for(done):
 
 res = {}   # res[model][policy][k] = list over seeds
 for model in MODELS:
-    res[model] = {p: {k: [] for k in BUDGETS} for p in ('none', 'random', 'risk', 'critical', 'events')}
+    res[model] = {p: {k: [] for k in BUDGETS} for p in ('none', 'random', 'risk', 'critical', 'events', 'cr_risk', 'cr_expo')}
     for s in SEEDS:
         rng = np.random.default_rng(s); X = draw(model, rng)
         base = p85(X, np.ones(n))
         for k in BUDGETS:
             res[model]['none'][k].append(base)
             if k == 0:
-                for p in ('random', 'risk', 'critical', 'events'): res[model][p][0].append(base)
+                for p in ('random', 'risk', 'critical', 'events', 'cr_risk', 'cr_expo'): res[model][p][0].append(base)
                 continue
             res[model]['risk'][k].append(p85(X, mult_for(choose_order('risk', k, model, rng))))
             res[model]['critical'][k].append(p85(X, mult_for(choose_order('critical', k, model, rng))))
             res[model]['events'][k].append(p85(X, mult_for(choose_order('events', k, model, rng))))
+            res[model]['cr_risk'][k].append(p85(X, mult_for(choose_order('cr_risk', k, model, rng))))
+            res[model]['cr_expo'][k].append(p85(X, mult_for(choose_order('cr_expo', k, model, rng))))
             res[model]['random'][k].append(float(np.mean([p85(X, mult_for(choose_order('random', k, model, rng))) for _ in range(NRAND)])))
         print('model', model, 'seed', s, 'done', flush=True)
 
@@ -114,13 +124,16 @@ for model in MODELS:
     out[model] = {}
     for k in BUDGETS:
         cells, d = {}, np.array(res[model]['risk'][k]) - np.array(res[model]['random'][k])
-        for p in ('none', 'random', 'risk', 'critical', 'events'): cells[p] = ci(res[model][p][k])
+        for p in ('none', 'random', 'risk', 'critical', 'events', 'cr_risk', 'cr_expo'): cells[p] = ci(res[model][p][k])
         dm, dc = float(d.mean()), float(T95 * d.std(ddof=1) / np.sqrt(len(d))) if k else 0.0
-        print('%7d | %s | %s | %s | %s | %s | %+.1f +- %.1f' % (k, *['%7.1f +- %4.1f' % cells[p] for p in ('none', 'random', 'risk', 'critical', 'events')], dm, dc))
+        dd = {q: np.array(res[model][q][k]) - np.array(res[model]['random'][k]) for q in ('critical','cr_risk','cr_expo')}
+        dcc = {q: (float(v.mean()), (float(T95 * v.std(ddof=1) / np.sqrt(len(v))) if k else 0.0)) for q, v in dd.items()}
+        print(k, ' '.join(p + ' %.1f' % cells[p][0] for p in ('none', 'random', 'risk', 'critical', 'events', 'cr_risk', 'cr_expo')) + ' | risk-rand %+.1f+-%.1f crit-rand %+.1f+-%.1f cr_risk-rand %+.1f+-%.1f cr_expo-rand %+.1f+-%.1f' % (dm, dc, *dcc['critical'], *dcc['cr_risk'], *dcc['cr_expo']))
+        out[model].setdefault('diff', {})[k] = dcc
         out[model][k] = {p: {'mean': cells[p][0], 'ci95': cells[p][1], 'per_seed': res[model][p][k]} for p in cells}
         out[model][k]['risk_minus_random'] = {'mean': dm, 'ci95': dc}
         for p in cells: csvrows.append([model, k, p, round(cells[p][0], 2), round(cells[p][1], 2)])
-json.dump(out, open('empirical_results.json', 'w'), indent=1)
-with open('empirical_results.csv', 'w', newline='') as f:
+json.dump(out, open('empirical_results_v2.json', 'w'), indent=1)
+with open('empirical_results_v2.csv', 'w', newline='') as f:
     w = csv.writer(f); w.writerow(['duration_model', 'crashes', 'policy', 'mean_P85_h', 'ci95_h']); w.writerows(csvrows)
 print('\nwritten: empirical_results.json, empirical_results.csv')

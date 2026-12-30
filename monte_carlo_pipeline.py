@@ -45,7 +45,7 @@ def monte_carlo_simulation_agent(state: MonteCarloState):
         simulated_lengths = {}
         for node in topo_order:
             node_data = G.nodes[node]
-            sampled_hours = random.triangular(node_data["opt"], node_data["ml"], node_data["pess"])
+            sampled_hours = random.triangular(node_data["opt"], node_data["pess"], node_data["ml"])  # (low, high, mode)
             
             preds = list(G.predecessors(node))
             if not preds:

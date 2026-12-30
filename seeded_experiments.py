@@ -1,24 +1,15 @@
 """Repeated-seed and timing experiments on the unchanged adaptive pipeline.
-Optional env: RISK_FILE + RISK_COL (use a learned risk table), POLICIES (ml,risk,cp).
-usage: python seeded_experiments.py tawos|synthetic VARIANT(thesis|corrected) FIRST_SEED LAST_SEED OUT.json
+usage: python seeded_experiments.py tawos|synthetic FIRST_SEED LAST_SEED OUT.json
+environment: POLICIES=ml,risk,cp,cr,crx (default ml,risk,cp,cr,crx); RISK_FILE, RISK_COL select another risk-score column; TAWOS_DIR points to tawos_extracted
 """
 import csv, json, os, random, sys, time, io, contextlib
 from collections import defaultdict
 from pathlib import Path
 import adaptive_pipeline as ap
 
-mode_, variant, s0, s1, out = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
-D = Path(os.environ.get('TAWOS_DIR', 'tawos_extracted')) / 'dag_pert_ready'   # TAWOS_DIR = the tawos_extracted folder
-_orig_tri = random.triangular
-
-def tri_thesis(low, high, mode=None):          # the wrapper used in run_tawos_sweep.py
-    a, b = float(low), float(high)
-    if a > b: a, b = b, a
-    c = float(mode) if mode is not None else (a + b) / 2.0
-    c = min(max(c, a), b)
-    return _orig_tri(a, b, c)
-def tri_corrected(low, high, mode=None):       # pipeline passes (O, M, P): treat as O=low, M=high, P=mode
-    return _orig_tri(float(low), float(mode), float(high))
+mode_, s0, s1, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+variant = 'v1.1'
+D = Path(os.environ.get('TAWOS_DIR', 'tawos_extracted')) / 'dag_pert_ready'
 
 TIM = defaultdict(float); CNT = defaultdict(int)
 def timed(name, fn):
@@ -45,6 +36,16 @@ def run(tasks, runs, max_iters=None, policy='ml', risk=None, target=100.0):
                     while end is not None: path.append(end); end = prev[end]
                     pc = [n for n in path if not G.nodes[n]['crashed']] or cand
                     ch = max(pc, key=lambda n: G.nodes[n]['ml'])
+                elif policy in ('cr', 'crx'):
+                    topo = data['topo_order']; dist = {}; prev = {}
+                    for n in topo:
+                        pr = list(G.predecessors(n)); b = max(pr, key=lambda q: dist[q]) if pr else None
+                        dist[n] = G.nodes[n]['ml'] + (dist[b] if b else 0); prev[n] = b
+                    end = max(topo, key=lambda n: dist[n]); path = []
+                    while end is not None: path.append(end); end = prev[end]
+                    pc = [n for n in path if not G.nodes[n]['crashed']] or cand
+                    if policy == 'cr': ch = max(pc, key=lambda n: (risk.get(n, 0.0), G.nodes[n]['ml']))
+                    else: ch = max(pc, key=lambda n: (risk.get(n, 0.0) * G.nodes[n]['ml'], G.nodes[n]['ml']))
                 elif policy == 'risk': ch = max(cand, key=lambda n: (risk.get(n, 0.0), G.nodes[n]['ml']))
                 else: ch = max(cand, key=lambda n: G.nodes[n]['ml'])
                 G.nodes[ch]['crashed'] = True; log.append(f'{it+1}:{ch}:{p85}')
@@ -62,7 +63,6 @@ def run(tasks, runs, max_iters=None, policy='ml', risk=None, target=100.0):
     return {'p85': res['dag_metrics']['p85_duration'], 'crashed': sum(1 for n in G.nodes if G.nodes[n]['crashed']), 'iters': res['iteration_count'],
             'log': res['optimization_log'], 'wall_s': wall, 'node_s': dict(TIM), 'node_calls': dict(CNT)}
 
-random.triangular = tri_thesis if (variant == 'thesis' and mode_ == 'tawos') else (tri_corrected if variant == 'corrected' else _orig_tri)
 results = []
 if mode_ == 'tawos':
     deps = defaultdict(list)
@@ -75,7 +75,7 @@ if mode_ == 'tawos':
     if os.environ.get('RISK_FILE'):
         risk = {r['task_id']: float(r[os.environ['RISK_COL']]) for r in csv.DictReader(open(os.environ['RISK_FILE']))}
     for seed in range(s0, s1+1):
-        for policy in (os.environ.get('POLICIES', 'ml,risk')).split(','):
+        for policy in (os.environ.get('POLICIES', 'ml,risk,cp,cr,crx')).split(','):
             for iters in (0, 2, 10, 25, 40):
                 if iters == 0 and policy != 'ml': continue
                 if os.environ.get('RISK_FILE') and (policy == 'ml' or iters == 0): continue

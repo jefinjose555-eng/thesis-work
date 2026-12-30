@@ -50,18 +50,7 @@ def safe_sim(state):
     out = _orig_sim(state)
     return out
 
-# Patch triangular call safely by wrapping random.triangular during execution
-_orig_tri = random.triangular
-
-def safe_triangular(low, high, mode=None):
-    a, b = float(low), float(high)
-    if a > b:
-        a, b = b, a
-    c = float(mode) if mode is not None else (a + b) / 2.0
-    c = min(max(c, a), b)
-    return _orig_tri(a, b, c)
-
-random.triangular = safe_triangular
+# random.triangular is called with the correct (low, high, mode) order inside adaptive_pipeline.py; no wrapper is needed.
 
 app = build_adaptive_pipeline()
 initial_state = {

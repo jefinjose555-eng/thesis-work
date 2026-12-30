@@ -43,19 +43,7 @@ with tasks_path.open("r", encoding="utf-8", newline="") as f:
             "crashed": False,
         })
 
-_orig_tri = random.triangular
-
-
-def safe_triangular(low, high, mode=None):
-    a, b = float(low), float(high)
-    if a > b:
-        a, b = b, a
-    c = float(mode) if mode is not None else (a + b) / 2.0
-    c = min(max(c, a), b)
-    return _orig_tri(a, b, c)
-
-
-random.triangular = safe_triangular
+# random.triangular is called with the correct (low, high, mode) order inside adaptive_pipeline.py; no wrapper is needed.
 
 
 def run_experiment(max_iters: int, sim_runs: int, risk_guided: bool, seed: int = 42):
